@@ -587,7 +587,7 @@ GET /api/v1/server/{id}/service
 - `auto_retention_days`：自动清理的保留天数，`0` 表示关闭。支持自动清理的面板总会返回该字段，较早的版本不返回。
 - `job.trigger`：`"manual"`（手动清理或压缩）或 `"auto"`（每日自动清理）；空闲时或较早的版本不返回，按 `"manual"` 处理。
 
-`PUT /api/v1/database/history-retention` 修改[自动清理](/guide/settings.html#自动清理)的保留天数，即配置项 [`service_history_retention_days`](/configuration/dashboard.html#service-history-retention-days)。请求体为 `{"retention_days": N}`，`retention_days` 必填：`0` 关闭，`7`–`3650` 开启；超出范围、缺少字段或服务监控历史不在 SQLite 中（如已启用 TSDB）时返回错误。成功时返回保存后的 `{"retention_days": N}`。修改后不会立即删除，从下一个 03:00 起生效；自动清理正在运行时，关闭或修改天数会使它在当前这一批删除完成后停止。
+`PUT /api/v1/database/history-retention` 修改[自动清理](/guide/settings.html#自动清理)的保留天数，即配置项 [`service_history_retention_days`](/configuration/dashboard.html#service-history-retention-days)。请求体为 `{"retention_days": N}`，`retention_days` 必填：`0` 关闭，`7`–`3650` 开启；超出范围、缺少字段或服务监控历史不在 SQLite 中（如已启用 TSDB）时返回错误。成功时返回保存后的 `{"retention_days": N}`。保存成功后新设置立即生效，但不会立即删除，删除从下一次计划执行（默认每天 03:00）开始；自动清理正在运行时，关闭或修改天数会使它在当前这一批删除完成后停止。
 
 与清理（含自动清理）、维护、恢复同一时间只能进行一项。以上接口的权限：调用用户必须是管理员；使用 API Token 调用时，Token 还需要 `nezha:admin:*`（或 `nezha:*`）作用域。
 
