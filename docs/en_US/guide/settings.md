@@ -149,7 +149,7 @@ When creating a token, select scopes, optional server ID whitelist, and expirati
 
 ## Database
 
-This tab shows how much space the SQLite database takes and lets you clean up old service monitoring history by hand, to reduce the database and [backup](/en_US/guide/backup.html) size and shorten restores. It is visible only to administrators.
+This tab shows how much space the SQLite database takes and lets you clean up old service monitoring history by hand, to reduce the database and [backup](/en_US/guide/backup.html) size and shorten restores. It is visible only to administrators; an API token calling its APIs needs `nezha:admin:*` or `nezha:*` (see [PAT scopes](/en_US/guide/api.html#pat-scopes)).
 
 Without TSDB, service monitoring history is stored in the SQLite table `service_histories`. By default it is not cleaned up automatically, so the database keeps growing as the dashboard runs. Clean it up here by hand, or turn on the [automatic cleanup](#automatic-cleanup).
 
@@ -194,7 +194,7 @@ The page estimates how long a compaction takes (from the data left after the cle
 
 A full compaction needs temporary disk space: SQLite first writes the compacted database to its temporary directory, then copies it back while keeping the overwritten content in a rollback journal next to the database. It needs about the current database size plus the size after compaction, and the page shows that amount. Compacting while restarting is always a full compaction and needs this space even in incremental mode; compacting now in incremental mode does not.
 
-When the free disk space is short, the page disables the modes that need this space and shows the space needed and the space free. With compaction while restarting, the dashboard checks the space before deleting anything and refuses the cleanup when it is short: nothing is deleted and the dashboard does not restart. If the space turns out short only when a full compaction now runs, the dashboard skips the compaction and says so in the result.
+The space is checked twice. The page checks ahead with the free disk space it shows: when it is less than the space needed, the page disables the modes that need this space and shows the space needed and the space free; when the free space is shown as unknown (which includes a full disk with 0 free), the page does not restrict the choice. The dashboard checks again when the cleanup runs, and a full disk counts as short: with compaction while restarting, it checks the space before deleting anything and refuses the cleanup when it is short, so nothing is deleted and the dashboard does not restart; if the space turns out short only when a full compaction now runs, it skips the compaction and says so in the result. When the free space cannot be determined, the dashboard does not check it.
 
 If a compaction while restarting fails, or the dashboard stops during it, the dashboard still starts normally, does not try that compaction again, and shows the reason in the result. The deleted records are not affected.
 
@@ -243,7 +243,7 @@ Deleted history cannot be recovered. If you may need it later, take a backup in 
 
 ![Second confirmation](/images/database/3_en_US.png)
 
-Only one database cleanup (including the automatic cleanup), compaction or restore runs at a time: starting another meanwhile is refused with "another database cleanup or maintenance is in progress".
+Only one database cleanup (including the automatic cleanup), compaction, restore or scheduled maintenance (the database maintenance the dashboard runs every Sunday at 4:00, and the maintenance started from the settings) runs at a time: starting another meanwhile is refused with "another database cleanup or maintenance is in progress", and a scheduled maintenance or automatic cleanup that would overlap is skipped that time and logged.
 
 ### With TSDB Enabled
 
