@@ -154,7 +154,7 @@ PAT 使用 `nezha:{resource}:{verb}` 命名权限范围。JWT 登录请求不走
 - `POST /api/v1/api-tokens`
 - `DELETE /api/v1/api-tokens/{id}`
 
-备份（`/api/v1/backup` 及其下的接口、`POST /api/v1/batch-delete/backup`）和数据库维护（`GET /api/v1/database/usage`、`POST /api/v1/database/history-cleanup`）接口同样拒绝 PAT，即使 PAT 带有 `nezha:*` 或 `nezha:admin:*`，并且只允许管理员调用。
+备份（`/api/v1/backup` 及其下的接口、`POST /api/v1/batch-delete/backup`）和数据库维护（`GET /api/v1/database/usage`、`POST /api/v1/database/history-cleanup`、`POST /api/v1/database/compact`）接口同样拒绝 PAT，即使 PAT 带有 `nezha:*` 或 `nezha:admin:*`，并且只允许管理员调用。
 
 ### 游客可访问接口
 
@@ -582,7 +582,7 @@ GET /api/v1/server/{id}/service
 - 压缩失败：`state` 为 `"failed"`，原因在 `error` 中。
 - 选择 `restart` 时，任务先进入 `"restarting"`，面板重启后 `job` 为上面三种结果之一。
 
-与清理、维护、恢复同一时间只能进行一项。权限：调用用户必须是管理员；使用 API Token 调用时，Token 还需要 `nezha:admin:*`（或 `nezha:*`）作用域。
+与清理、维护、恢复同一时间只能进行一项。权限：调用用户必须是管理员，并且只能使用网页登录调用；与 `GET /api/v1/database/usage`、`POST /api/v1/database/history-cleanup` 一样拒绝 API Token（见 [PAT 禁用接口](#pat-禁用接口)）。
 
 直接写管理类自动化脚本前，建议先在测试环境验证，避免批量修改服务器、通知、任务或用户配置。
 

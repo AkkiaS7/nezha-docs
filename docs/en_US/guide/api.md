@@ -154,7 +154,7 @@ The following APIs are personal-account self-management flows. They explicitly r
 - `POST /api/v1/api-tokens`
 - `DELETE /api/v1/api-tokens/{id}`
 
-The backup APIs (`/api/v1/backup` and the APIs under it, `POST /api/v1/batch-delete/backup`) and the database maintenance APIs (`GET /api/v1/database/usage`, `POST /api/v1/database/history-cleanup`) likewise reject PATs, even with `nezha:*` or `nezha:admin:*`, and only administrators can call them.
+The backup APIs (`/api/v1/backup` and the APIs under it, `POST /api/v1/batch-delete/backup`) and the database maintenance APIs (`GET /api/v1/database/usage`, `POST /api/v1/database/history-cleanup`, `POST /api/v1/database/compact`) likewise reject PATs, even with `nezha:*` or `nezha:admin:*`, and only administrators can call them.
 
 ### Guest-Accessible APIs
 
@@ -582,7 +582,7 @@ When `vacuum_recommended` in the response of `GET /api/v1/database/usage` is `tr
 - Failed: `state` is `"failed"`, with the reason in `error`.
 - With `restart`, the job is `"restarting"` first; after the restart, `job` holds one of the results above.
 
-Only one cleanup, compaction, maintenance or restore runs at a time. Permissions: the calling user must be an administrator; when called with an API Token, the token also needs the `nezha:admin:*` (or `nezha:*`) scope.
+Only one cleanup, compaction, maintenance or restore runs at a time. Permissions: the calling user must be an administrator signed in through the web; like `GET /api/v1/database/usage` and `POST /api/v1/database/history-cleanup`, it rejects API tokens (see [PAT-Forbidden APIs](#pat-forbidden-apis)).
 
 Before writing management automation scripts, test them in a staging environment to avoid bulk changes to servers, notifications, tasks, or user configuration.
 
