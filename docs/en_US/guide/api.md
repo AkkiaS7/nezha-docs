@@ -154,7 +154,7 @@ The following APIs are personal-account self-management flows. They explicitly r
 - `POST /api/v1/api-tokens`
 - `DELETE /api/v1/api-tokens/{id}`
 
-The backup APIs (`/api/v1/backup` and the APIs under it, `POST /api/v1/batch-delete/backup`) and the database maintenance APIs (`GET /api/v1/database/usage`, `POST /api/v1/database/history-cleanup`, `POST /api/v1/database/compact`) likewise reject PATs, even with `nezha:*` or `nezha:admin:*`, and only administrators can call them.
+The backup APIs (`/api/v1/backup` and the APIs under it, `POST /api/v1/batch-delete/backup`) and the database maintenance APIs (`GET /api/v1/database/usage`, `POST /api/v1/database/history-cleanup`, `POST /api/v1/database/compact`, `PUT /api/v1/database/history-retention`) likewise reject PATs, even with `nezha:*` or `nezha:admin:*`, and only administrators can call them.
 
 ### Guest-Accessible APIs
 
