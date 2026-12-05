@@ -58,12 +58,52 @@ Webhook 支持自定义 HTTP 请求，适用于第三方供应商或其他定制
 
 | 占位符      | 含义                   |
 | ----------- | ---------------------- |
-| `#ip#`      | 主机 IP 地址            |
+| `#ip#`      | 本次更新的记录地址：A 记录为 IPv4 地址，AAAA 记录为 IPv6 地址 |
 | `#domain#`  | 域名（每次单独请求）    |
-| `#type#`    | IP 类型：`"ipv4"` 或 `"ipv6"` |
-| `#record#`  | 记录类型：`"A"` 或 `"AAAA"` |
+| `#type#`    | IP 类型：A 记录为 `ipv4`，AAAA 记录为 `ipv6` |
+| `#record#`  | 记录类型：`A` 或 `AAAA` |
 | `#access_id#` | DDNS 凭据 1           |
 | `#access_secret#` | DDNS 凭据 2       |
+
+### 分别更新 IPv4 和 IPv6
+
+Webhook 每次请求只更新一条记录。对配置中的每个域名，已启用的地址类型各发送一次请求：同时启用 IPv4 和 IPv6 时，每个域名先发送 A 记录的请求，再发送 AAAA 记录的请求，两次请求中的 `#ip#` 分别是 IPv4 地址和 IPv6 地址。某一类地址为空时不发送该类请求（见[IP 地址缺失时的行为](#ip-地址缺失时的行为)）。
+
+因此在模板中用 `#record#` 或 `#type#` 告诉服务商本次更新的是哪一类记录，即可用同一个配置分别更新 IPv4 和 IPv6。以下示例中的接口地址和参数名均为虚构，请按服务商文档替换：
+
+- **URL 查询参数**：
+
+  ```
+  https://ddns.example.com/update?hostname=#domain#&type=#record#&ip=#ip#
+  ```
+
+  服务器地址为 `203.0.113.10` 和 `2001:db8::10` 时，域名 `www.example.com` 会依次收到两次请求：第一次 `type` 为 `A`、`ip` 为 `203.0.113.10`；第二次 `type` 为 `AAAA`、`ip` 为 `2001:db8::10`（查询参数中的值会经过 URL 编码，`:` 编码为 `%3A`）。
+
+- **JSON 请求体**（请求类型选择 `JSON`）：
+
+  ```json
+  {
+    "hostname": "#domain#",
+    "record_type": "#record#",
+    "ip_version": "#type#",
+    "content": "#ip#"
+  }
+  ```
+
+  AAAA 记录的那次请求，请求体为：
+
+  ```json
+  {
+    "hostname": "www.example.com",
+    "record_type": "AAAA",
+    "ip_version": "ipv6",
+    "content": "2001:db8::10"
+  }
+  ```
+
+  JSON 请求体中的占位符替换为不带引号的字符串，请在模板中自行加上引号。
+
+Webhook URL 中的占位符只在查询参数中替换。每次请求只包含本次记录的地址；如果服务商接口要求在一次请求中同时提交 IPv4 和 IPv6 地址，现有占位符无法满足。
 
 ### 花生壳 Webhook 示例
 <details>
