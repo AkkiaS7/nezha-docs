@@ -71,7 +71,7 @@ Webhook 目标限制：URL 仅支持 `http` 和 `https`。出于安全考虑，D
 
 ### 分别更新 IPv4 和 IPv6
 
-Webhook 每次请求只更新一条记录。对配置中的每个域名，已启用的地址类型各发送一次请求：同时启用 IPv4 和 IPv6 时，每个域名先发送 A 记录的请求，再发送 AAAA 记录的请求，两次请求中的 `#ip#` 分别是 IPv4 地址和 IPv6 地址。某一类地址为空时不发送该类请求（见[IP 地址缺失时的行为](#ip-地址缺失时的行为)）。
+Webhook 每次请求只更新一条记录。对配置中的每个域名，Dashboard 先处理 A 记录，再处理 AAAA 记录，两类记录各自独立重试：A 记录的请求中 `#ip#` 是 IPv4 地址，AAAA 记录的请求中 `#ip#` 是 IPv6 地址。请求未能发出或没有收到响应时，会重新发送该类记录的请求（总尝试次数不超过“最大重试次数”），因此同一类记录可能收到多次请求。某一类地址为空时不发送该类请求（见[IP 地址缺失时的行为](#ip-地址缺失时的行为)）。
 
 因此在模板中用 `#record#` 或 `#type#` 告诉服务商本次更新的是哪一类记录，即可用同一个配置分别更新 IPv4 和 IPv6。以下示例中的接口地址和参数名均为虚构，请按服务商文档替换：
 
@@ -81,7 +81,7 @@ Webhook 每次请求只更新一条记录。对配置中的每个域名，已启
   https://ddns.example.com/update?hostname=#domain#&type=#record#&ip=#ip#
   ```
 
-  服务器地址为 `203.0.113.10` 和 `2001:db8::10` 时，域名 `www.example.com` 会依次收到两次请求：第一次 `type` 为 `A`、`ip` 为 `203.0.113.10`；第二次 `type` 为 `AAAA`、`ip` 为 `2001:db8::10`（查询参数中的值会经过 URL 编码，`:` 编码为 `%3A`）。
+  服务器同时有 IPv4 地址 `203.0.113.10` 和 IPv6 地址 `2001:db8::10`，且两类请求都一次成功、无需重试时，域名 `www.example.com` 会依次收到两次请求：第一次 `type` 为 `A`、`ip` 为 `203.0.113.10`；第二次 `type` 为 `AAAA`、`ip` 为 `2001:db8::10`（查询参数中的值会经过 URL 编码，`:` 编码为 `%3A`）。
 
 - **JSON 请求体**（请求类型选择 `JSON`）：
 
@@ -155,4 +155,4 @@ DDNS 更新记录输出在 Dashboard 的运行日志中（例如 Docker 部署�
 2024/03/16 23:16:29 NEZHA>> Update IPv6 record of domain ddns.example.com succeeded
 ```
 
-更新失败时会输出 `Failed to update IPv4 record of domain ...` 或 `Failed to update IPv6 record of domain ...` 及原因。使用 Webhook 时，“succeeded” 只表示请求已发出并收到响应，请以服务商侧的结果为准。
+更新失败时会输出 `Failed to update IPv4 record of domain ...` 或 `Failed to update IPv6 record of domain ...` 及原因。使用 Webhook 时，对实际发送了更新请求的记录，“succeeded” 只表示请求已发出并收到响应，请以服务商侧的结果为准。某一类地址为空时，Webhook 不发送请求，日志会先输出 `DNS provider does not support RecordDeleter, safely skipping deletion for A`（IPv6 为 `AAAA`），随后同样输出该类记录的 `succeeded`；这种情况下没有发出任何请求，服务商侧的记录保持原样。

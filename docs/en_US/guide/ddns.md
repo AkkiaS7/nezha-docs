@@ -79,7 +79,7 @@ When a DDNS configuration is read, the API and admin frontend hide Credential 2 
 
 ### Updating IPv4 and IPv6 Separately
 
-Each webhook request updates a single record. For every domain in the configuration, one request is sent per enabled address family: with both IPv4 and IPv6 enabled, each domain first gets a request for the A record and then one for the AAAA record, and `#ip#` is the IPv4 address in the first request and the IPv6 address in the second. No request is sent for an address family whose address is empty (see [Missing IP Addresses](#missing-ip-addresses)).
+Each webhook request updates a single record. For every domain in the configuration, Dashboard handles the A record first and then the AAAA record, and each record is retried independently: `#ip#` is the IPv4 address in requests for the A record and the IPv6 address in requests for the AAAA record. If a request cannot be sent or gets no response, the request for that record is sent again (at most **Max Retry Attempts** attempts in total), so the same record may receive more than one request. No request is sent for an address family whose address is empty (see [Missing IP Addresses](#missing-ip-addresses)).
 
 So use `#record#` or `#type#` in the template to tell the provider which record a request is for, and the same configuration updates both IPv4 and IPv6. The endpoints and parameter names below are made up; replace them according to your provider's documentation:
 
@@ -89,7 +89,7 @@ So use `#record#` or `#type#` in the template to tell the provider which record 
   https://ddns.example.com/update?hostname=#domain#&type=#record#&ip=#ip#
   ```
 
-  With server addresses `203.0.113.10` and `2001:db8::10`, the domain `www.example.com` receives two requests: first with `type` set to `A` and `ip` set to `203.0.113.10`, then with `type` set to `AAAA` and `ip` set to `2001:db8::10` (values in query parameters are URL-encoded, so `:` becomes `%3A`).
+  When the server has both the IPv4 address `203.0.113.10` and the IPv6 address `2001:db8::10`, and both requests succeed without retries, the domain `www.example.com` receives two requests: first with `type` set to `A` and `ip` set to `203.0.113.10`, then with `type` set to `AAAA` and `ip` set to `2001:db8::10` (values in query parameters are URL-encoded, so `:` becomes `%3A`).
 
 - **JSON request body** (set the request type to `JSON`):
 
@@ -168,4 +168,4 @@ DDNS updates are written to the Dashboard's runtime log (for a Docker deployment
 2024/03/16 23:16:29 NEZHA>> Update IPv6 record of domain ddns.example.com succeeded
 ```
 
-A failed attempt logs `Failed to update IPv4 record of domain ...` or `Failed to update IPv6 record of domain ...` with the cause. For webhooks, "succeeded" only means the request was sent and a response was received; check the result on the provider's side.
+A failed attempt logs `Failed to update IPv4 record of domain ...` or `Failed to update IPv6 record of domain ...` with the cause. For webhooks, when an update request was actually sent, "succeeded" only means the request was sent and a response was received; check the result on the provider's side. When an address family is empty, the webhook sends no request: the log first shows `DNS provider does not support RecordDeleter, safely skipping deletion for A` (`AAAA` for IPv6) and then still shows `succeeded` for that record. In this case no request was sent and the record at the provider is left unchanged.
