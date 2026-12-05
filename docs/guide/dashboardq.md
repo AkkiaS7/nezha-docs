@@ -238,6 +238,6 @@ Dashboard 给每个在线 Agent 的服务监控探测和计划任务命令各保
 NEZHA>> agent task queue full: server=12 queue=probe depth=256/256, dropped 55 task(s) in the last 1s. Monitoring probes that fire at the same moment exceed the per-agent queue; raise agent_task_queue.probe_capacity in config.yaml (or NZ_AGENTTASKQUEUE_PROBECAPACITY) and restart the dashboard.
 ```
 
-- `server` 是服务器 ID，`queue` 是队列（`probe` 为服务监控，`command` 为计划任务），`depth` 是当前深度/容量，`dropped` 是这段时间内丢弃的任务数。同一服务器同一队列每分钟最多记一条。
+- `server` 是服务器 ID，`queue` 是队列（`probe` 为服务监控，`command` 为计划任务），`depth` 是当前深度/容量，`dropped` 是这段时间内丢弃的任务数。同一服务器同一队列首次丢弃后约 1 秒记一条（同一波的丢弃合在一起），之后每分钟最多一条，Agent 重连后仍按同一时间窗口计算。
 - 偶尔出现一次可以忽略。如果每个监控周期都出现，按日志提示调大 [`agent_task_queue`](/configuration/dashboard.html#agent-task-queue) 中对应的容量（不超过允许范围，否则 Dashboard 会拒绝启动），然后重启 Dashboard。参考值是同一时刻到期、覆盖同一台服务器的服务监控（或计划任务）数量。
 - 日志若是 `agent task delivery to server=... timed out`，说明 Dashboard 在 1 秒内没能把任务发出去，通常是 Dashboard 主机负载过高或该 Agent 连接卡住，调大队列容量没有帮助；请检查 Dashboard 主机负载和该 Agent 的网络。

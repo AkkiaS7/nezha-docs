@@ -302,7 +302,7 @@ File-only settings require restart. Admin-supported settings can be saved throug
   - Leaving a field out or setting it to `0` uses the default. Any other value outside the allowed range (including negative values) makes the Dashboard **refuse to start**; the error names the setting, its environment variable and the allowed range. Restart the Dashboard after changing them.
   - Environment variables: `NZ_AGENTTASKQUEUE_PROBECAPACITY`, `NZ_AGENTTASKQUEUE_COMMANDCAPACITY`.
   - Usually no change is needed. Raise them only when the log keeps showing `agent task queue full`; size `probe_capacity` to the number of service monitors that are due at the same moment and cover the same server. See the [FAQ](/en_US/guide/dashboardq.html#agent-task-queue-full).
-  - Memory: a queue only uses memory while tasks are waiting, the capacity is a limit and is not preallocated, and tasks are released as soon as they are sent. A full probe queue (`256` tasks) holds about 32 KiB regardless of target length, growing linearly with the number of connected Agents; with `probe_capacity: 4096` a full queue holds about 520 KiB.
+  - Memory: the capacity is a limit and is not preallocated. A task is no longer referenced by the queue once it is dequeued, the queue drops its backing array once it is empty, and the Go garbage collector reclaims the memory. In a test scenario a full probe queue (`256` tasks) adds about 32 KiB of heap per Agent connection regardless of target length, growing linearly with the number of connected Agents; extrapolating linearly, a full queue with `probe_capacity: 4096` would take about 520 KiB (an estimate, not measured).
   - Example:
     ```yaml
     agent_task_queue:
