@@ -52,11 +52,15 @@ Webhooks allow you to customize HTTP requests for third-party services or other 
 
 ### Options
 
-- **Webhook URL**: The URL for the HTTP request, supporting placeholder substitution.
+- **Webhook URL**: The URL for the HTTP request. Placeholders are only replaced in query parameter values, and the replaced values are URL-encoded; placeholders in the path or host are not replaced.
 - **Webhook Request Method**: Choose from `GET`, `POST`, `PATCH`, `DELETE`, or `PUT`.
-- **Webhook Request Type**: The request body format, either `JSON` or `Form`.
-- **Webhook Request Headers**: Input headers in JSON format (nested headers are not supported).
-- **Webhook Request Body**: Not used for `GET` and `DELETE`. For nested formats, use `JSON`.
+- **Webhook Request Type**: The request body format, either `JSON` or `Form`, sent as `application/json` or `application/x-www-form-urlencoded` respectively (`GET` requests do not set `Content-Type`).
+- **Webhook Request Headers**: A JSON object whose keys and values are strings; nesting is not supported. Values may contain placeholders, for example `{"Authorization": "Bearer #access_secret#"}`.
+- **Webhook Request Body**: No body is sent for `GET` and `DELETE`.
+  - `JSON`: the template is sent as the request body. Placeholders are replaced with JSON-escaped strings **without quotes**, so add the quotes in the template yourself, for example `{"ip": "#ip#"}`. Use this type when you need a nested structure.
+  - `Form`: also written as a JSON object of key-value pairs (nesting is not supported). Dashboard replaces the placeholders in the values and sends them form-encoded. For example, `{"hostname": "#domain#", "myip": "#ip#"}` is sent as `hostname=www.example.com&myip=203.0.113.10`.
+
+Webhook target restrictions: the URL must use `http` or `https`. For security reasons, Dashboard rejects requests to non-public targets such as loopback addresses, private networks, link-local addresses and reserved addresses, does not follow redirects, and always verifies certificates for HTTPS. Dashboard treats any response as a successful update and does not check the HTTP status code or the response body.
 
 When a DDNS configuration is read, the API and admin frontend hide Credential 2 (`access_secret`) as well as the Webhook URL, request headers, and request body. Leaving these sensitive fields empty while editing preserves their stored values. To clear a stored value, delete and recreate the DDNS configuration.
 
@@ -109,9 +113,7 @@ So use `#record#` or `#type#` in the template to tell the provider which record 
   }
   ```
 
-  Placeholders in a JSON request body are replaced with strings without quotes, so add the quotes in the template yourself.
-
-Placeholders in the webhook URL are only replaced in query parameters. Each request carries only the address of its own record; if your provider's API requires both the IPv4 and the IPv6 address in a single request, the current placeholders cannot express that.
+Each request carries only the address of its own record; if your provider's API requires both the IPv4 and the IPv6 address in a single request, the current placeholders cannot express that.
 
 ---
 
@@ -124,10 +126,10 @@ Placeholders in the webhook URL are only replaced in query parameters. Each requ
 - **Request Headers**:  
   ```json
   {
-    "Authorization": "Basic pass"
+    "Authorization": "Basic dXNlcjpwYXNz"
   }
   ```
-  Here, `pass` is the Base64-encoded value of your `username:password`. For example, `user:pass` becomes `dXNlcjpwYXNzCg==`.
+  Here, `dXNlcjpwYXNz` is the Base64 encoding of `username:password`; the example encodes `user:pass`. Replace it with the encoding of your own username and password (for example `printf '%s' 'user:pass' | base64`, making sure no trailing newline is encoded).
 - **Notes**: Oray only supports A records, so only enable IPv4.
 
 </details>
@@ -157,9 +159,13 @@ Provider `he` uses a DDNS key unique to each record as a Secret. Therefore, you 
 
 ## Viewing Logs
 
-The DDNS logs can be accessed on the Dashboard logs page. If configured correctly, logs will display update statuses. For example:
+DDNS updates are written to the Dashboard's runtime log (for a Docker deployment, use `docker logs`). Each attempt and its result take one line, and IPv4 and IPv6 are logged separately. For example:
 
 ```shell
-dashboard_1  | 2024/03/16 23:16:25 NEZHA>> Attempting to update domain (ddns.example.com) DDNS (1/3)
-dashboard_1  | 2024/03/16 23:16:28 NEZHA>> Successfully updated domain (ddns.example.com) DDNS
+2024/03/16 23:16:25 NEZHA>> Updating IPv4 record of domain ddns.example.com: 1/3
+2024/03/16 23:16:28 NEZHA>> Update IPv4 record of domain ddns.example.com succeeded
+2024/03/16 23:16:28 NEZHA>> Updating IPv6 record of domain ddns.example.com: 1/3
+2024/03/16 23:16:29 NEZHA>> Update IPv6 record of domain ddns.example.com succeeded
 ```
+
+A failed attempt logs `Failed to update IPv4 record of domain ...` or `Failed to update IPv6 record of domain ...` with the cause. For webhooks, "succeeded" only means the request was sent and a response was received; check the result on the provider's side.
