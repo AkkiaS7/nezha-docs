@@ -54,7 +54,7 @@ Webhook 支持自定义 HTTP 请求，适用于第三方供应商或其他定制
   - `JSON` 类型：模板原样作为请求体发送，占位符替换为经过 JSON 转义、**不带引号**的字符串，请在模板中自行加上引号，例如 `{"ip": "#ip#"}`。需要嵌套结构时使用此类型。
   - `Form` 类型：同样以 JSON 对象填写键值对（不支持嵌套），Dashboard 替换值中的占位符后编码为表单发送。例如 `{"hostname": "#domain#", "myip": "#ip#"}` 会发送 `hostname=www.example.com&myip=203.0.113.10`。
 
-Webhook 目标限制：URL 仅支持 `http` 和 `https`。出于安全考虑，Dashboard 会拒绝指向本机地址、私有网段、链路本地地址、保留地址等非公网目标的请求，不会自动跟随重定向，HTTPS 请求始终校验证书。Dashboard 收到响应即视为本次更新成功，不检查 HTTP 状态码和响应内容。
+Webhook 目标限制：URL 仅支持 `http` 和 `https`。出于安全考虑，Dashboard 会拒绝指向本机地址、私有网段、链路本地地址、保留地址等非公网目标的请求，不会自动跟随重定向，HTTPS 请求始终校验证书。Dashboard 以 HTTP 状态码判断本次更新是否成功：返回 2xx 视为成功；返回其他状态码（包括因不跟随重定向而收到的 3xx）、请求未能发出或没有收到响应，都记为失败并重试（总尝试次数不超过“最大重试次数”）。Dashboard 不检查响应内容。
 
 读取 DDNS 配置时，API 和管理前端会隐藏凭据 2（`access_secret`）以及 Webhook URL、请求头和请求体。编辑时将这些敏感字段留空会保留原值；如果需要清空已保存的值，请删除并重新创建该 DDNS 配置。
 
@@ -71,7 +71,7 @@ Webhook 目标限制：URL 仅支持 `http` 和 `https`。出于安全考虑，D
 
 ### 分别更新 IPv4 和 IPv6
 
-Webhook 每次请求只更新一条记录。对配置中的每个域名，Dashboard 先处理 A 记录，再处理 AAAA 记录，两类记录各自独立重试：A 记录的请求中 `#ip#` 是 IPv4 地址，AAAA 记录的请求中 `#ip#` 是 IPv6 地址。请求未能发出或没有收到响应时，会重新发送该类记录的请求（总尝试次数不超过“最大重试次数”），因此同一类记录可能收到多次请求。某一类地址为空时不发送该类请求（见[IP 地址缺失时的行为](#ip-地址缺失时的行为)）。
+Webhook 每次请求只更新一条记录。对配置中的每个域名，Dashboard 先处理 A 记录，再处理 AAAA 记录，两类记录各自独立重试：A 记录的请求中 `#ip#` 是 IPv4 地址，AAAA 记录的请求中 `#ip#` 是 IPv6 地址。请求未能发出、没有收到响应或返回非 2xx 状态码时，会重新发送该类记录的请求（总尝试次数不超过“最大重试次数”），因此同一类记录可能收到多次请求。某一类地址为空时不发送该类请求（见[IP 地址缺失时的行为](#ip-地址缺失时的行为)）。
 
 因此在模板中用 `#record#` 或 `#type#` 告诉服务商本次更新的是哪一类记录，即可用同一个配置分别更新 IPv4 和 IPv6。以下示例中的接口地址和参数名均为虚构，请按服务商文档替换：
 
@@ -155,4 +155,4 @@ DDNS 更新记录输出在 Dashboard 的运行日志中（例如 Docker 部署�
 2024/03/16 23:16:29 NEZHA>> Update IPv6 record of domain ddns.example.com succeeded
 ```
 
-更新失败时会输出 `Failed to update IPv4 record of domain ...` 或 `Failed to update IPv6 record of domain ...` 及原因。使用 Webhook 时，对实际发送了更新请求的记录，“succeeded” 只表示请求已发出并收到响应，请以服务商侧的结果为准。某一类地址为空时，Webhook 不发送请求，日志会先输出 `DNS provider does not support RecordDeleter, safely skipping deletion for A`（IPv6 为 `AAAA`），随后同样输出该类记录的 `succeeded`；这种情况下没有发出任何请求，服务商侧的记录保持原样。
+更新失败时会输出 `Failed to update IPv4 record of domain ...` 或 `Failed to update IPv6 record of domain ...` 及原因。使用 Webhook 时，服务商返回非 2xx 状态码的原因写作 `unexpected HTTP status code 401`（数字为实际状态码）。对实际发送了更新请求的记录，“succeeded” 表示服务商返回了 2xx 状态码；Dashboard 不检查响应内容，部分服务商在更新失败时也返回 2xx 并把错误写在响应内容中，请以服务商侧的结果为准。某一类地址为空时，Webhook 不发送请求，日志会先输出 `DNS provider does not support RecordDeleter, safely skipping deletion for A`（IPv6 为 `AAAA`），随后同样输出该类记录的 `succeeded`；这种情况下没有发出任何请求，服务商侧的记录保持原样。
