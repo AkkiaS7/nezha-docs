@@ -247,7 +247,11 @@ Only one database cleanup (including the automatic cleanup), compaction, restore
 
 ### With TSDB Enabled
 
-With [TSDB](/en_US/guide/q15.html) enabled, service monitoring history is stored in TSDB and the `service_histories` table is no longer used. The Database tab then only shows the usage, without the cleanup, the automatic cleanup does not run, and the history's retention is set by [`tsdb.retention_days`](/en_US/configuration/dashboard.html#tsdb).
+With [TSDB](/en_US/guide/q15.html) enabled, service monitoring history is stored in TSDB and the `service_histories` table is no longer used; the history's retention is set by [`tsdb.retention_days`](/en_US/configuration/dashboard.html#tsdb). The Database tab changes as follows:
+
+- **No manual cleanup**: the cleanup of service monitoring history is not shown, as SQLite no longer holds that history.
+- **Usage and compaction still available**: the dashboard's other data is still stored in SQLite, so the usage is shown and the [periodic maintenance](#periodic-maintenance-and-the-compaction-recommendation) runs as before; when the notice recommends a compaction, you can still compact the database without deleting any records.
+- **No automatic cleanup**: if it was turned on before, the automatic cleanup card shows it as saved but not running, and you can turn it off there (see [Automatic Cleanup](#automatic-cleanup)).
 
 ---
 

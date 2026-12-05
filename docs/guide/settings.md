@@ -247,7 +247,11 @@ outline: deep
 
 ### 启用 TSDB 时
 
-启用 [TSDB](/guide/q15.html) 后，服务监控历史保存在 TSDB 中，`service_histories` 表不再使用。此时数据库标签页只显示占用，不显示清理功能，自动清理也不执行，服务监控历史的保留期由 [`tsdb.retention_days`](/configuration/dashboard.html#tsdb) 控制。
+启用 [TSDB](/guide/q15.html) 后，服务监控历史保存在 TSDB 中，`service_histories` 表不再使用，服务监控历史的保留期由 [`tsdb.retention_days`](/configuration/dashboard.html#tsdb) 控制。数据库标签页的变化如下：
+
+- **不能手动清理**：不显示清理服务监控历史的功能，因为 SQLite 中已没有这部分历史。
+- **占用与只压缩照常可用**：面板的其他数据仍保存在 SQLite 中，数据库占用照常显示，[定期维护](#定期维护与压缩建议)照常执行；提示建议压缩时，仍可以只压缩数据库、不删除任何记录。
+- **自动清理不执行**：之前已经开启的，自动清理卡片会显示“已保存但不执行”，可以在卡片中关闭（见[自动清理](#自动清理)）。
 
 ---
 
