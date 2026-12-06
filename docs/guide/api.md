@@ -590,10 +590,10 @@ GET /api/v1/server/{id}/service
 - `vacuum_required_size` 只表示现场压缩所需的空间。`"restart"` 总是整库压缩，需要约 `db_size + estimate.size_after` 的剩余空间；`POST /api/v1/database/history-cleanup` 选择 `"restart"` 时，已知空间不足会在删除任何记录前返回错误，不删除记录也不重启。
 - `auto_retention_days`：自动清理的保留天数，`0` 表示关闭。支持自动清理的面板总会返回该字段，较早的版本不返回。
 - `job`：管理后台发起的最近一次清理或压缩（含重启时压缩的结果）。`job.trigger` 为 `"manual"`；空闲时或较早的版本不返回，按 `"manual"` 处理。
-- `auto_job`：最近一次（或正在进行的）每日自动清理，结构与 `job` 相同，`trigger` 为 `"auto"`；面板启动后还没执行过时为 `{"state": "idle", …}`。两者分开记录，互不覆盖。较早的版本不返回该字段，自动清理的结果写在 `job` 中（`job.trigger` 为 `"auto"`）。
+- `auto_job`：最近一次（或正在进行的）每日自动清理，结构与 `job` 相同，`trigger` 为 `"auto"`；面板启动后还没执行过时为 `{"state": "idle", …}`。`auto_job.state` 还可能是：`"waiting"`，表示已到计划时间，正在等另一项数据库清理、维护、备份或恢复结束，结束后开始执行；`"skipped"`，表示等待超过上限（1 小时）仍未能开始，本次没有删除任何记录，`skip_reason` 为 `"database_busy"`，`finished_at` 为放弃的时间。`skip_reason` 只在 `"skipped"` 时返回，客户端按它判断原因。两者分开记录，互不覆盖。较早的版本不返回该字段，自动清理的结果写在 `job` 中（`job.trigger` 为 `"auto"`）。
 - `job.error` / `auto_job.error`：任务失败时只写失败的步骤（清理任务还写已删除的行数），例如 `deleted 12 rows, but VACUUM failed; see the dashboard log for details`；具体错误只写入面板日志。
 
-`PUT /api/v1/database/history-retention` 修改[自动清理](/guide/settings.html#自动清理)的保留天数，即配置项 [`service_history_retention_days`](/configuration/dashboard.html#service-history-retention-days)。请求体为 `{"retention_days": N}`，`retention_days` 必填：`0` 关闭，`7`–`3650` 开启；超出范围或缺少字段时返回错误。服务监控历史不在 SQLite 中（如已启用 TSDB）时只能关闭：`0` 始终可以保存，开启会返回错误。成功时返回保存后的 `{"retention_days": N}`。保存成功后新设置立即生效，但不会立即删除，删除从下一次计划执行（默认每天 03:00）开始；自动清理正在运行时，关闭或修改天数会使它在当前这一批删除完成后停止。
+`PUT /api/v1/database/history-retention` 修改[自动清理](/guide/settings.html#自动清理)的保留天数，即配置项 [`service_history_retention_days`](/configuration/dashboard.html#service-history-retention-days)。请求体为 `{"retention_days": N}`，`retention_days` 必填：`0` 关闭，`7`–`3650` 开启；超出范围或缺少字段时返回错误。服务监控历史不在 SQLite 中（如已启用 TSDB）时只能关闭：`0` 始终可以保存，开启会返回错误。成功时返回保存后的 `{"retention_days": N}`。保存成功后新设置立即生效，但不会立即删除，删除从下一次计划执行（默认每天 03:15）开始；自动清理正在运行时，关闭或修改天数会使它在当前这一批删除完成后停止。
 
 与清理（含自动清理）、维护、恢复同一时间只能进行一项。以上接口的权限：调用用户必须是管理员；使用 API Token 调用时，Token 还需要 `nezha:admin:*`（或 `nezha:*`）作用域。
 
