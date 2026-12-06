@@ -69,7 +69,7 @@ curl ip-api.com
 
 ## DDNS 没有更新，日志显示：`cannot find DDNS provider ...`
 
-DDNS 配置中的供应商不是 Dashboard 支持的值。支持的值为 `dummy`、`webhook`、`cloudflare`、`tencentcloud` 和 `he`（即管理页面“DDNS 供应商”下拉框中的选项）。在管理页面中选择时不会出现此问题，通常是通过 API 或直接修改数据库写入了其他值。
+DDNS 配置中的供应商不是 Dashboard 支持的值。支持的值为 `dummy`、`webhook`、`cloudflare`、`tencentcloud` 和 `he`（即管理页面“DDNS 供应商”下拉框中的选项）。在管理页面中选择时不会出现此问题；Dashboard 在创建或保存 DDNS 配置时也会拒绝不支持的供应商（提示“不支持的 DDNS 供应商”）。出现此错误通常是早期版本通过 API 写入，或直接修改数据库写入了其他值。
 
 出现此错误时，Dashboard 仍会正常运行，但这台服务器关联的所有 DDNS 配置本次都不会更新，日志中显示 `NEZHA>> Failed to update DDNS for server ...: cannot find DDNS provider ...`。请在管理页面中编辑该 DDNS 配置，重新选择供应商后保存。
 
@@ -77,7 +77,7 @@ DDNS 配置中的供应商不是 Dashboard 支持的值。支持的值为 `dummy
 
 ## DDNS 更新失败：`Failed to update IPv4 record of domain ...`
 
-日志中的 `Failed to update IPv4 record of domain ...` 或 `Failed to update IPv6 record of domain ...` 后面会附带失败原因。常见原因是凭据填写有误，请对照 [DDNS 供应商列表](/guide/ddns.html#供应商列表) 检查：`cloudflare` 的 Token 和 `he` 的 DDNS 密钥填在 **DDNS 凭据 2**；`tencentcloud` 的 SecretId 填在 **DDNS 凭据 1**，SecretKey 填在 **DDNS 凭据 2**。另外请确认域名所在的区域（Zone）已经在该供应商账号下。
+日志中的 `Failed to update IPv4 record of domain ...` 或 `Failed to update IPv6 record of domain ...` 后面会附带失败原因。常见原因是凭据填写有误，请对照 [DDNS 供应商列表](/guide/ddns.html#供应商列表) 检查：`cloudflare` 的 Token 和 `he` 的 DDNS 密钥填在 **DDNS 凭据 2**；`tencentcloud` 的 SecretId 填在 **DDNS 凭据 1**，SecretKey 填在 **DDNS 凭据 2**。另外请确认域名所在的区域（Zone）已经在该供应商账号下。使用 `webhook` 时，原因为 `unexpected HTTP status code ...` 表示服务商返回了非 2xx 状态码，请对照服务商文档检查 Webhook URL、请求方式、请求头、请求体和凭据。
 
 如果日志显示 `Failed to split domain SOA for ...`，说明 Dashboard 无法通过 DNS 查询确定域名所在的区域，请检查域名是否填写正确，以及 Dashboard 能否访问配置的 DNS 服务器（见配置项 `dns_servers`）。
 
@@ -231,3 +231,17 @@ Dashboard 会限制活跃 IOStream 数量，避免大量终端、文件传输或
 - `too many concurrent streams for this server`：同一目标服务器已占用 40 条流；此统计包括在线终端、文件管理、内网穿透和 MCP 文件传输。
 
 关闭已经不用的终端、文件管理窗口、穿透连接或文件传输后再重试。若数量看起来不符，请先确认相关客户端确实已断开，再检查 Dashboard 日志定位未结束的连接。
+
+---
+
+## 面板日志：`agent task queue full` {#agent-task-queue-full}
+
+Dashboard 给每个在线 Agent 的服务监控探测和计划任务命令各保留一个有界的待发队列。同一时刻到期的任务超过队列容量时，多出的任务会被丢弃（对应的探测这一轮没有数据），日志类似：
+
+```text
+NEZHA>> agent task queue full: server=12 queue=probe depth=256/256, dropped 55 task(s) in the last 1s. Monitoring probes that fire at the same moment exceed the per-agent queue; raise agent_task_queue.probe_capacity in config.yaml (or NZ_AGENTTASKQUEUE_PROBECAPACITY) and restart the dashboard.
+```
+
+- `server` 是服务器 ID，`queue` 是队列（`probe` 为服务监控，`command` 为计划任务），`depth` 是当前深度/容量，`dropped` 是这段时间内丢弃的任务数。同一服务器同一队列首次丢弃后约 1 秒记一条（同一波的丢弃合在一起），之后每分钟最多一条，Agent 重连后仍按同一时间窗口计算。
+- 偶尔出现一次可以忽略。如果每个监控周期都出现，按日志提示调大 [`agent_task_queue`](/configuration/dashboard.html#agent-task-queue) 中对应的容量（不超过允许范围，否则 Dashboard 会拒绝启动），然后重启 Dashboard。参考值是同一时刻到期、覆盖同一台服务器的服务监控（或计划任务）数量。
+- 日志若是 `agent task delivery to server=... timed out`，说明 Dashboard 在 1 秒内没能把任务发出去，通常是 Dashboard 主机负载过高或该 Agent 连接卡住，调大队列容量没有帮助；请检查 Dashboard 主机负载和该 Agent 的网络。
